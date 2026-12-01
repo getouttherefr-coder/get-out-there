@@ -7,21 +7,23 @@ details{margin-top:13px;padding:15px;border:1px solid #dce2da;border-radius:9px;
 
 /* V21.1 — Mise en évidence des conflits critiques */
 .v21-conflict-banner{padding:15px 18px;margin:12px 0 16px;border:2px solid #bd2026;background:#fff0f0;color:#8d151c;border-radius:9px;font:800 15px/1.45 Arial,sans-serif}
+.connected-bar{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:10px 15px;border:1px solid #dce2da;border-radius:9px;background:#fff}.connected-bar span{font-size:14px;color:#236a49}@media(max-width:700px){.connected-bar{flex-direction:column;align-items:stretch}}
 #v21Rows .item.v21-conflict-card{border:3px solid #bf252b;background:#fff1f1;box-shadow:0 0 0 3px rgba(191,37,43,.08)}
 #v21Rows .item.v21-conflict-card strong{color:#8b131a;font-weight:900}
 .v21-conflict-label{margin-top:9px;color:#ae1019;font:800 13px/1.5 Arial,sans-serif}
 </style></head><body><main>
 <p class="sub">GET OUT THERE · Administration privée</p><h1>Gestion des réservations</h1>
 <p class="sub">Annulations et remboursements réels Stripe LIVE. Aucun secret n'est enregistré dans le navigateur.</p>
-<div class="panel"><label for="token">Jeton administrateur Cloudflare (GOT_ADMIN_TOKEN)</label><input type="password" id="token" autocomplete="off" placeholder="Colle ici ton secret administrateur"><p class="sub">Cette page est publique en lecture, mais l'API exige le jeton secret pour chaque opération. Ne partage pas le jeton.</p>
-<button id="connect">Ouvrir ma gestion</button> <button class="secondary" id="forget">Effacer le jeton</button></div>
+<div class="panel" id="authPanel"><label for="token">Jeton administrateur Cloudflare (GOT_ADMIN_TOKEN)</label><input type="password" id="token" autocomplete="off" placeholder="Colle ici ton secret administrateur"><p class="sub">Cette page est publique en lecture, mais l'API exige le jeton secret pour chaque opération. Ne partage pas le jeton.</p>
+<button id="connect">Ouvrir ma gestion</button></div>
+<div id="connectedBar" class="hidden connected-bar" role="status"><span>✓ Gestion déverrouillée pour cette session</span><button class="secondary" id="forget" type="button">Se déconnecter</button></div>
 <p id="status" role="status" aria-live="polite"></p>
 <section class="panel hidden" id="v21Panel">
  <h2>Gestion des réservations</h2>
  <p class="sub">Planning commun Airbnb, GreenGo, site et réservations directes. Les séjours passés et les annulations terminées sont masqués.</p>
  <p id="v21Status" role="status" aria-live="polite"></p>
  <div id="v21CreateSection">
- <h3>Créer une réservation directe hors ligne</h3>
+ <details id="v21OfflineSection"><summary><strong>Créer une réservation directe hors ligne</strong></summary>
  <div class="grid">
   <div><label>Arrivée</label><input type="date" id="v21Arrival"></div>
   <div><label>Départ</label><input type="date" id="v21Departure"></div>
@@ -38,6 +40,7 @@ details{margin-top:13px;padding:15px;border:1px solid #dce2da;border-radius:9px;
  </div>
  <label>Note interne</label><textarea id="v21Note"></textarea>
  <button id="v21CreateOffline">Créer et bloquer les nuits</button>
+ </details>
  <details><summary><strong>Bloquer simplement une période (sans client)</strong></summary>
  <h3>Bloquer des dates (entretien, fermeture)</h3>
  <div class="grid"><div><label>Arrivée du blocage</label><input type="date" id="v21BlockArrival"></div>
@@ -47,13 +50,14 @@ details{margin-top:13px;padding:15px;border:1px solid #dce2da;border-radius:9px;
  </details>
  </div>
  <hr>
- <h3>Réservations à venir</h3>
+ <details id="v21UpcomingSection" open><summary><strong>Réservations à venir</strong></summary>
  <div class="grid search-grid">
   <div><label for="v21Search">Rechercher par nom, date ou référence</label><input type="search" id="v21Search" placeholder="Ex. Dupont, 21/09/2027, HM…"></div>
   <div><label for="v21DateSearch">Séjours présents à cette date</label><input type="date" id="v21DateSearch"></div>
  </div>
  <p class="sub">Classement par date d’arrivée croissante. Cliquer sur une réservation Stripe pour gérer son remboursement.</p>
  <div id="v21Rows" class="list"></div>
+ </details>
  <hr>
  <h3>Blocages manuels actifs</h3><div id="v21Blocks" class="list"></div>
  <hr>
@@ -111,8 +115,8 @@ async function open(id){const data=await call('/admin/preview?id='+encodeURIComp
 function refundCents(){const total=current.payment.amount_cents;const mode=$('mode').value;if(mode==='full')return total;if(mode==='none')return 0;
  const input=$('partial').value.trim().replace(',','.');if(!/^\d+(?:\.\d{1,2})?$/.test(input))throw Error('Montant partiel invalide.');
  const cents=Math.round(Number(input)*100);if(cents<=0||cents>=total)throw Error('Le remboursement partiel doit être supérieur à 0 et inférieur au prix payé.');return cents;}
-$('connect').onclick=()=>run(async()=>{token=$('token').value.trim();await v21Load();await load();$('token').value='';});
-$('forget').onclick=()=>{token='';current=null;$('token').value='';show('bookingsPanel',false);show('detailPanel',false);show('v21Panel',false);status('Jeton effacé de cette page.');};
+$('connect').onclick=()=>run(async()=>{token=$('token').value.trim();await v21Load();await load();$('token').value='';show('authPanel',false);show('connectedBar',true);status('');});
+$('forget').onclick=()=>{token='';current=null;$('token').value='';show('bookingsPanel',false);show('detailPanel',false);show('v21Panel',false);show('authPanel',true);show('connectedBar',false);status('Jeton effacé de cette page.');};
 $('openManual').onclick=()=>run(()=>open($('manualId').value.trim()));
 $('mode').onchange=()=>show('partialBox',$('mode').value==='partial');
 $('cancel').onclick=()=>run(async()=>{
@@ -219,9 +223,9 @@ function v21RenderBookings(){
    if(['OFFLINE_CONFIRMED','OFFLINE_CANCEL_PENDING'].includes(x.status))actions.push({text:'Annuler',danger:true,fn:()=>{if(confirm('Annuler cette réservation hors ligne sans remboursement Stripe ?'))v21Run('/admin/v21-cancel-offline',{id:x.id},'Annulation terminée');}});
   }
   if(x.kind==='external'){
-   const channel=String(x.channel||'').toUpperCase(),isManual=channel==='GREENGO'||channel==='DIRECT';
-   if(isManual && x.nightId && String(x.status||'').startsWith('OK'))actions.push({text:'Annuler',danger:true,fn:()=>{
-    if(confirm('La réservation a-t-elle bien été annulée sur '+channel+' ?\n'+x.name+' '+x.arrival+' → '+x.departure)){
+   const channel=String(x.channel||'').toUpperCase(),isManual=channel==='DIRECT';
+   if(isManual && x.nightId && String(x.status||'').startsWith('OK'))actions.push({text:'Retirer du planning',danger:true,fn:()=>{
+    if(confirm('IMPORTANT : cette action ne procède à aucune annulation sur la plateforme. La réservation a-t-elle déjà été annulée à sa source ?\n'+ '\nSource : '+channel+' ?\n'+x.name+' '+x.arrival+' → '+x.departure)){
       const reason=prompt('Motif de l’annulation (obligatoire)');if(reason?.trim())v21Run('/admin/v21-cancel-external',{channel,name:x.name,arrival:x.arrival,departure:x.departure,nightId:x.nightId,reason:reason.trim()},'Annulation '+channel+' enregistrée');}
    }});
   }
